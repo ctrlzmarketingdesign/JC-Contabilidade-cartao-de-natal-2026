@@ -57,46 +57,16 @@ Error generating stack: `+e.message+`
   
 <script>
 (function(){
-  var btn = document.createElement('button');
-  btn.textContent = 'Toque aqui para abrir o cartão';
-  btn.setAttribute('style','position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:99999;background:#8a1420;color:#ffe9b0;border:2px solid #d4a017;border-radius:999px;padding:14px 26px;font-size:17px;font-weight:700;font-family:inherit;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer;');
-  function startHintPresent(){
-    return document.body && document.body.innerText && document.body.innerText.indexOf('Sacuda o celular') !== -1;
+  var done=false, tries=0;
+  function ask(){
+    if(done || tries>=6) return; tries++;
+    var ps=[];
+    try{ if(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission==='function'){ ps.push(DeviceMotionEvent.requestPermission()); } }catch(e){}
+    try{ if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission==='function'){ ps.push(DeviceOrientationEvent.requestPermission()); } }catch(e){}
+    if(!ps.length){ done=true; return; }
+    Promise.allSettled(ps).then(function(rs){ rs.forEach(function(r){ if(r.status==='fulfilled' && r.value==='granted'){ done=true; } }); });
   }
-  function sync(){
-    if(startHintPresent()){ if(!btn.isConnected) document.body.appendChild(btn); }
-    else if(btn.isConnected){ btn.remove(); }
-  }
-  function burst(){
-    var i=0, alt=false;
-    var iv=setInterval(function(){
-      i++; alt=!alt;
-      try{
-        var ev=new DeviceOrientationEvent('deviceorientation',{beta:alt?38:-28,gamma:alt?-30:24,alpha:0,absolute:false});
-        window.dispatchEvent(ev);
-      }catch(e){}
-      try{
-        var mv=new DeviceMotionEvent('devicemotion',{accelerationIncludingGravity:{x:alt?22:-18,y:alt?14:-10,z:9.8},acceleration:{x:alt?16:-12,y:0,z:0},rotationRate:{alpha:0,beta:alt?40:-30,gamma:0},interval:16});
-        window.dispatchEvent(mv);
-      }catch(e){}
-      try{
-        var w=window.innerWidth,h=window.innerHeight;
-        var mm=new MouseEvent('mousemove',{clientX:alt?w*0.75:w*0.25,clientY:h*0.5,bubbles:true});
-        document.dispatchEvent(mm); window.dispatchEvent(mm);
-      }catch(e){}
-      if(i>=14) clearInterval(iv);
-    },60);
-  }
-  btn.addEventListener('click', async function(){
-    try{ if(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission==='function'){ await DeviceMotionEvent.requestPermission(); } }catch(e){}
-    try{ if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission==='function'){ await DeviceOrientationEvent.requestPermission(); } }catch(e){}
-    burst(); setTimeout(burst, 500);
-    btn.textContent='Sacuda o celular!';
-    setTimeout(function(){ btn.textContent='Toque aqui para abrir o cartão'; }, 2600);
-  });
-  new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});
-  setInterval(sync, 800);
-  if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', sync); } else { sync(); }
+  ['pointerdown','touchstart','click'].forEach(function(t){ document.addEventListener(t, ask, {passive:true}); });
 })();
 </script>
 </body>
